@@ -11,8 +11,8 @@ namespace Minimal.Mvvm.Wpf;
 /// <remarks>
 /// <para>
 /// The shortcuts are declared in <see cref="InputBindings"/> and are mirrored to the <see cref="UIElement.InputBindings"/>
-/// of the Window: applied when the Window is resolved, kept in sync while the collection changes, and removed when the
-/// Window goes away or the service is detached.
+/// of the Window: applied when the element is loaded into the Window, kept in sync while the collection changes, and
+/// removed when the element is unloaded, the Window goes away or the service is detached.
 /// </para>
 /// <para>
 /// There should be one instance per Window. WPF does not merge duplicate bindings: the first matching binding wins,
@@ -55,20 +55,31 @@ public class WindowInputBindingsService : WindowServiceBase
     /// </summary>
     public ObservableCollection<InputBinding> InputBindings => (ObservableCollection<InputBinding>)GetValue(InputBindingsProperty);
 
+    /// <summary>
+    /// Gets a value indicating whether the bindings are published to the Window, i.e. set between the Loaded and
+    /// the Unloaded events of the associated element.
+    /// </summary>
+    /// <remarks>
+    /// This is what keeps an unloaded view from leaking: a view created by a template is discarded together with
+    /// its behaviors collection, so nothing calls <see cref="OnDetaching"/> and only Unloaded can take the bindings
+    /// out of the Window.
+    /// </remarks>
+    private bool IsPublished { get; set; }
+
     #endregion
 
     #region Event Handlers
 
     private void OnInputBindingsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (Window is not { } window)
+        if (!IsPublished || Window is not { } window)
         {
             return;
         }
 
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
-            SyncInputBindings(window);
+            AddInputBindings(window);
             return;
         }
 
@@ -88,33 +99,93 @@ public class WindowInputBindingsService : WindowServiceBase
         }
     }
 
+    private void OnAssociatedObjectLoaded(object sender, RoutedEventArgs e)
+    {
+        // Loaded/Unloaded arrive as a batch and can come in any order, so the pair is tracked locally:
+        // an Unloaded without a preceding Loaded is a spurious notification and must not unpublish anything.
+        if (IsPublished || Window is not { } window)
+        {
+            return;
+        }
+
+        IsPublished = true;
+        AddInputBindings(window);
+    }
+
+    private void OnAssociatedObjectUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (!IsPublished)
+        {
+            return;
+        }
+
+        IsPublished = false;
+        RemoveInputBindings(Window);
+    }
+
     #endregion
 
     #region Methods
 
     /// <inheritdoc />
+    protected override void OnAttached()
+    {
+        base.OnAttached();
+
+        AssociatedObject!.Loaded += OnAssociatedObjectLoaded;
+        AssociatedObject.Unloaded += OnAssociatedObjectUnloaded;
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetaching()
+    {
+        if (AssociatedObject != null)
+        {
+            AssociatedObject.Loaded -= OnAssociatedObjectLoaded;
+            AssociatedObject.Unloaded -= OnAssociatedObjectUnloaded;
+        }
+
+        IsPublished = false;
+        RemoveInputBindings(Window);
+
+        base.OnDetaching();
+    }
+
+    /// <inheritdoc />
     protected override void OnWindowChanged(Window? oldWindow, Window? newWindow)
     {
-        if (oldWindow != null)
+        RemoveInputBindings(oldWindow);
+        if (IsPublished)
         {
-            foreach (var inputBinding in InputBindings)
-            {
-                oldWindow.InputBindings.Remove(inputBinding);
-            }
-        }
-        if (newWindow != null)
-        {
-            SyncInputBindings(newWindow);
+            AddInputBindings(newWindow);
         }
 
         base.OnWindowChanged(oldWindow, newWindow);
     }
 
-    private void SyncInputBindings(Window window)
+    private void AddInputBindings(Window? window)
     {
+        if (window == null)
+        {
+            return;
+        }
+
         foreach (var inputBinding in InputBindings)
         {
             AddInputBinding(window, inputBinding);
+        }
+    }
+
+    private void RemoveInputBindings(Window? window)
+    {
+        if (window == null)
+        {
+            return;
+        }
+
+        foreach (var inputBinding in InputBindings)
+        {
+            window.InputBindings.Remove(inputBinding);
         }
     }
 
