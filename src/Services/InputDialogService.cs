@@ -374,25 +374,35 @@ public class InputDialogService : DialogServiceBase, IAsyncDialogService
                 selectedCommand = cancelCommand;
                 dialog.DialogResult = false;
                 e.Handled = true;
+                return;
             }
-            else if (e.Key == Key.Enter)
-            {
-                var result = defaultCommand;
-                if (e.OriginalSource is Button { DataContext: UICommand command })
-                {
-                    result = command;
-                }
 
-                if (result != null)
-                {
-                    if (result != defaultCommand || !HasValidationErrors(view))
-                    {
-                        selectedCommand = result;
-                        dialog.DialogResult = result == defaultCommand;
-                    }
-                }
-                e.Handled = true;
+            if (e.Key != Key.Enter)
+            {
+                return;
             }
+
+            var result = defaultCommand;
+            if (e.OriginalSource is Button { DataContext: UICommand command })
+            {
+                result = command;
+            }
+
+            // A command button does its own work: the key must reach the button, so the result is not
+            // resolved and the event stays unhandled. AccessKeyManager ignores handled input and clicks
+            // the default button registered under the Enter key only for an unhandled event, which is
+            // what executes the command instead of closing the dialog silently.
+            if (result is not { Command: null })
+            {
+                return;
+            }
+
+            if (result != defaultCommand || !HasValidationErrors(view))
+            {
+                selectedCommand = result;
+                dialog.DialogResult = result == defaultCommand;
+            }
+            e.Handled = true;
         }
 
         var onButtonClick = new RoutedEventHandler(OnButtonClick);
