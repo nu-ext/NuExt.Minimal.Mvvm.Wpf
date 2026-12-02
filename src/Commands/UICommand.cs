@@ -19,8 +19,14 @@ public partial class UICommand : BindableBase
     /// <summary>
     /// Gets or sets the command to be executed.
     /// </summary>
-    [Notify] 
+    [Notify]
     private ICommand? _command;
+
+    /// <summary>
+    /// Gets or sets the parameter passed to the command.
+    /// </summary>
+    [Notify]
+    private object? _commandParameter;
 
     /// <summary>
     /// Gets or sets the content displayed on the UI element, such as the text of a button.
@@ -37,8 +43,18 @@ public partial class UICommand : BindableBase
     /// <summary>
     /// Gets or sets a value indicating whether the command is a default action.
     /// </summary>
-    [Notify] 
+    [Notify]
     private bool _isDefault;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the command is available to the user.
+    /// </summary>
+    /// <remarks>
+    /// A button combines this value with the <see cref="ICommand.CanExecute"/> of its <see cref="Command"/>: the
+    /// bound value can only disable the button further, it never enables it against the command.
+    /// </remarks>
+    [Notify]
+    private bool _isEnabled = true;
 
     /// <summary>
     /// Gets or sets the tag property.
