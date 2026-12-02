@@ -11,8 +11,8 @@ namespace Minimal.Mvvm.Wpf;
 /// <remarks>
 /// <para>
 /// The converter is intended for placeholders, validation hints, and other elements that must disappear when there
-/// is no text. <see langword="null"/>, an empty string, and a whitespace-only string are treated as empty, so a
-/// placeholder is hidden until the source provides content.
+/// is no text. <see langword="null"/> and an empty string are always empty; a whitespace-only string counts as empty
+/// by default, and <see cref="TreatWhitespaceAsEmpty"/> tells the two apart.
 /// </para>
 /// <para>
 /// Only strings count as text: numbers and other values are treated as empty, and a number is better mapped with
@@ -30,6 +30,11 @@ public sealed class StringToVisibilityConverter : ValueConverterBase<object?, Vi
     public bool HideInsteadOfCollapse { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether a whitespace-only string is treated as an empty one.
+    /// </summary>
+    public bool TreatWhitespaceAsEmpty { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets a value indicating whether the conversion result is inverted.
     /// </summary>
     public bool Invert { get; set; }
@@ -37,7 +42,15 @@ public sealed class StringToVisibilityConverter : ValueConverterBase<object?, Vi
     /// <inheritdoc />
     protected override Visibility ConvertTo(object? value, object? parameter, CultureInfo culture)
     {
-        bool hasText = value is string text && !string.IsNullOrWhiteSpace(text);
+        bool hasText;
+        if (value is not string text || text.Length == 0)
+        {
+            hasText = false;
+        }
+        else
+        {
+            hasText = !TreatWhitespaceAsEmpty || !string.IsNullOrWhiteSpace(text);
+        }
 
         if (Invert)
         {
