@@ -22,7 +22,7 @@ namespace MovieWpfApp;
 /// <summary>
 /// Interaction logic for App.xaml
 /// </summary>
-public sealed partial class App : IServiceProvider, IDispatcherObject
+public sealed partial class App : IServiceProvider
 {
     private readonly CancellationTokenSource _cts = new();
     private readonly bool _createdNew;

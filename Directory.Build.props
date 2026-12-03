@@ -6,5 +6,6 @@
   <PropertyGroup>
     <LangVersion>14</LangVersion>
     <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
+    <GenerateTemporaryTargetAssembly>false</GenerateTemporaryTargetAssembly>
   </PropertyGroup>
 </Project>

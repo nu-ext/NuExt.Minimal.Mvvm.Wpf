@@ -183,7 +183,8 @@ The package ships a small set of `IValueConverter` implementations for the condi
 | `NumericToVisibilityConverter` | The same conditions mapped to `Visibility` | `Comparison`, `HideInsteadOfCollapse`, `Invert` |
 | `EnumToBooleanConverter` | `RadioButton`/`MenuItem` `IsChecked` bound to one enum property | `Invert` (one-way only) |
 | `EnumToVisibilityConverter` | Show the panel that matches the selected enum member | `HideInsteadOfCollapse`, `Invert` |
-| `StringToVisibilityConverter` | Hide placeholders and hints when there is no text | `HideInsteadOfCollapse`, `Invert` |
+| `StringToBooleanConverter` | Test whether a field has text (routing the focus, enabling a button) | `TreatWhitespaceAsEmpty`, `Invert` |
+| `StringToVisibilityConverter` | Hide placeholders and hints when there is no text | `TreatWhitespaceAsEmpty`, `HideInsteadOfCollapse`, `Invert` |
 
 ```xml
 <Window
@@ -191,6 +192,7 @@ The package ships a small set of `IValueConverter` implementations for the condi
   <Window.Resources>
     <nx:NumericToVisibilityConverter x:Key="ShowIfAny" Comparison="GreaterThan"/>
     <nx:EnumToBooleanConverter x:Key="EnumToBoolean"/>
+    <nx:StringToBooleanConverter x:Key="IsFilled"/>
     <nx:StringToVisibilityConverter x:Key="ShowIfText"/>
   </Window.Resources>
 
@@ -206,10 +208,15 @@ The package ships a small set of `IValueConverter` implementations for the condi
   <!-- The hint is hidden as soon as StatusMessage has text -->
   <TextBlock Text="{Binding StatusMessage}"
              Visibility="{Binding StatusMessage, Converter={StaticResource ShowIfText}}"/>
+
+  <!-- Clearing makes sense only while the search has text -->
+  <Button Content="Clear" IsEnabled="{Binding Filter, Converter={StaticResource IsFilled}}"/>
 </Window>
 ```
 
 `EnumToBooleanConverter` converts back with `Binding.DoNothing` when a radio button is unchecked, so the shared property is not cleared while the group switches between members. For more than one condition, or when the rule belongs to the ViewModel, a computed property or a `Style` trigger stays clearer than a chain of converters.
+
+Both string converters share one rule for what counts as empty: `null` and an empty string are always empty, while a whitespace-only string is empty unless `TreatWhitespaceAsEmpty` is turned off.
 
 ## View location (predictable, overridable)
 
