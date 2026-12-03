@@ -234,7 +234,7 @@ public class InputDialogService : DialogServiceBase, IAsyncDialogService
         cancellationToken.ThrowIfCancellationRequested();
 
         var view = await CreateViewAsync(documentType, cancellationToken);
-        var commands = dialogCommands as ICollection<UICommand> ?? dialogCommands.ToList();
+        var commands = dialogCommands as ICollection<UICommand> ?? [.. dialogCommands];
 
         // Design note (internal): the dialog is deliberately not a Window subclass with its own
         // DefaultStyleKey. Under Application.ThemeMode WPF applies the implicit style of the base Window type
@@ -356,7 +356,9 @@ public class InputDialogService : DialogServiceBase, IAsyncDialogService
         {
             // Buttons inside the dialog view carry a view model, not a UICommand, and are left alone.
             // A command button does its own work, so only commands without a Command are resolved here.
-            if (e.OriginalSource is Button { Command: null, DataContext: UICommand command })
+            // The pattern requires an enabled command as well: a disabled button does not click, and a
+            // manually raised Click would otherwise resolve a command the user cannot press.
+            if (e.OriginalSource is Button { Command: null, DataContext: UICommand { IsEnabled: true } command })
             {
                 if (command != defaultCommand || !HasValidationErrors(view))
                 {
@@ -371,6 +373,14 @@ public class InputDialogService : DialogServiceBase, IAsyncDialogService
         {
             if (e.Key == Key.Escape || e is { Key: Key.System, SystemKey: Key.F4 })
             {
+                // The cancel button follows the same rule as the default one: a disabled button does not
+                // click, so the command is not resolved and the key stays unhandled. Escape then does
+                // nothing, while Alt+F4 still closes the window, because the system close is not a click.
+                if (cancelCommand is { IsEnabled: false })
+                {
+                    return;
+                }
+
                 selectedCommand = cancelCommand;
                 dialog.DialogResult = false;
                 e.Handled = true;
@@ -392,7 +402,9 @@ public class InputDialogService : DialogServiceBase, IAsyncDialogService
             // resolved and the event stays unhandled. AccessKeyManager ignores handled input and clicks
             // the default button registered under the Enter key only for an unhandled event, which is
             // what executes the command instead of closing the dialog silently.
-            if (result is not { Command: null })
+            // A disabled button does not click: the dialog must not close either, or Enter would accept
+            // a command the user cannot press.
+            if (result is not { Command: null, IsEnabled: true })
             {
                 return;
             }
